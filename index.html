@@ -2176,6 +2176,10 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 .ctrmF table.ctrmQT [data-r=spec]{text-align:center}
 .ctrmW .ctrmQSum{display:flex;gap:18px;justify-content:flex-end}
 .ctrmW .ctrmQSum>div{border:0;gap:8px}
+.ctrmW .ctrmQHide{display:flex;gap:14px;justify-content:flex-end;align-items:center;margin-top:6px;font-size:12.5px;color:var(--ink-2)}   /* 2026-11-30 견적서 PDF 합계 줄 넣기 체크 */
+.ctrmW .ctrmQHide label{display:inline-flex;gap:5px;align-items:center;cursor:pointer;width:auto;flex:none;white-space:nowrap;margin:0;padding:0;text-align:left}
+.ctrmW .ctrmQHide input[type=checkbox]{width:auto;height:auto;flex:none;margin:0;padding:0}
+.ctrmW .ctrmQHide .m{color:var(--ink-3)}
 .ctrmQN{display:flex;flex-direction:column;gap:5px}
 .ctrmQN>div{display:flex;align-items:center;gap:6px}
 .ctrmQN>div>span{flex:none;width:14px;font-size:11px;color:var(--ink-4);text-align:right}
@@ -2651,7 +2655,7 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 
 <script>
 "use strict";
-const BUILD = "20261125.153056";
+const BUILD = "20261130.111824";
 /* ───────────────────────── 기본 ───────────────────────── */
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -5775,6 +5779,7 @@ function ctrmQuoteForm(it){
           <tbody>${rows.map(ctrmQRowHtml).join("")}</tbody></table></div>
         ${!grow ? "" : `<div style="margin-top:6px"><button type="button" class="btn quiet" id="ctQAdd">＋ 품목 줄 추가</button></div>`}
         <div class="ctrmAmt ctrmQSum" id="ctQSum"></div>
+        ${isS || !ctrmQHideOn() ? "" : `<div class="ctrmQHide"><span class="m">PDF 에 넣기</span><label><input type="checkbox" data-qh="sup" ${it.noSup ? "" : "checked"}> 공급가 · 부가세 · 합계 (위)</label><label><input type="checkbox" data-qh="sum" ${it.noSum ? "" : "checked"}> 합계 (표 아래)</label></div>`}
       </section>
       <section class="ctrmC"><div class="ctrmST">세부사항 <span class="m">한 줄에 하나씩</span></div>
         <div class="ctrmQN">${notes.map((s, i) => `<div><span>${i + 1}</span><input data-n="${i}" value="${esc(i === 0 ? N0 : s)}" ${i === 0 ? 'class="first" readonly tabindex="-1" title="고정 문구 — 바꿀 수 없어요 (PDF 에서 빨간 굵은 글씨)"' : ""}></div>`).join("")}</div>
@@ -5800,7 +5805,7 @@ function ctrmQuoteForm(it){
   const box = $("#modalHost .ctrmF");
   /* Enter = 다음 칸, ← (글자 맨 앞에서) = 앞 칸 (2026-10-27 사용자). 마지막 칸에서 Enter 면 [저장] 단추로. 한글 입력 중 Enter 는 글자가 확정된 뒤 옮긴다.
      창 전체의 "Enter = 저장" 은 data-enterflow 로 끈다(빈 칸이 있는데 저장부터 눌러져 '채워 주세요' 가 뜨던 것) */
-  const flow = () => $$("input:not([readonly]):not([type=hidden]), textarea", box).filter(el => el.offsetParent && !el.disabled);
+  const flow = () => $$("input:not([readonly]):not([type=hidden]):not([type=checkbox]), textarea", box).filter(el => el.offsetParent && !el.disabled);
   box.addEventListener("keydown", (e) => { const t = e.target; if (!t.matches || !t.matches("input, textarea") || t.readOnly) return;
     const list = flow(), i = list.indexOf(t); if (i < 0) return;
     if (e.key === "Enter"){ e.preventDefault();
@@ -5852,9 +5857,14 @@ function ctrmQuoteForm(it){
     if (!addRow()){ toast(`품목은 ${CTRM_QMAX}줄까지 쓸 수 있어요 (PDF 한 장)`, true); return; }
     const nt = $$("tr[data-qr]", box).pop(); nt.scrollIntoView({ block: "nearest" }); $("[data-r=name]", nt).focus(); };
   /* 자동 임시저장 — 새 견적서는 'quote:new', 고치는 건 그 번호, 거래명세서는 출고번호 */
-  fdAttach(box, isS ? "stmt:" + (it.id || (refs ? refs.join("+") : it.ref) || "new") : "quote:" + (it.id || "new"), { addRow, reopen: () => ctrmQuoteForm(it) });
+  const qh = $$("[data-qh]", box);   /* 합계 줄 넣기 체크도 자동 임시저장에 같이 */
+  fdAttach(box, isS ? "stmt:" + (it.id || (refs ? refs.join("+") : it.ref) || "new") : "quote:" + (it.id || "new"), { addRow, reopen: () => ctrmQuoteForm(it),
+    ...(qh.length ? { extra: { get: () => qh.map(c => c.checked ? 1 : 0).join(""), set: (s) => qh.forEach((c, i) => { if (s[i] != null) c.checked = s[i] === "1"; }) } } : {}) });
   termPaint(); calc();
 }
+/* 견적서 PDF '공급가 · 부가세 · 합계' · '합계' 줄 넣기 체크(2026-11-30 사용자: "순수 금액만 견적을 보내는 경우") — 관리자 먼저, 팀원에게 열 때 true */
+const CTRM_QHIDE_TEAM = false;
+const ctrmQHideOn = () => !!S.user && (S.user.role === "admin" || CTRM_QHIDE_TEAM);
 const CTRM_QMAX = 15;   /* 견적서 품목 최대 줄 — 서버 _quote.js QMAX 와 같게 (PDF 한 장에 들어가는 만큼) */
 const ctrmQRowHtml = (r, i) => `<tr data-qr="${i}" data-cd="${esc(r.cd || "")}"><td class="n">${i + 1}</td>
             <td><span class="ctrmQS"><input data-r="name" value="${esc(r.name || "")}" placeholder="품목 찾기" autocomplete="off"><button type="button" class="ctrmQFind" data-qfind="item" title="품목 찾기">${CTRM_QFIND_SVG}</button></span></td><td><input data-r="spec" value="${esc(r.spec || "")}"></td><td class="n">EA</td>
@@ -5865,7 +5875,10 @@ function ctrmQuoteRead(it){
   const box = $("#modalHost .ctrmF"), g = (k) => $(`[data-c=${k}]`, box).value.trim();
   const rows = $$("tr[data-qr]", box).map(tr => ({ cd: tr.dataset.cd || "", name: $("[data-r=name]", tr).value.trim(), spec: ctrmQUnit(tr.dataset.cd, $("[data-r=spec]", tr).value), qty: ctrmQNum($("[data-r=qty]", tr).value), price: ctrmQNum($("[data-r=price]", tr).value), note: $("[data-r=note]", tr).value.trim() }));
   const isS = it.kind === "stmt", gv = (k) => { const el = $(`[data-c=${k}]`, box); return el ? el.value.trim() : ""; };
-  return { kind: isS ? "stmt" : "quote", ...(isS ? { ref: it.ref, ...(it.refs && it.refs.length > 1 ? { refs: it.refs } : {}), valid: gv("valid") } : {}), id: it.id || "", date: normDate(g("date")), cust: g("cust"), trCd: $("[data-c=cust]", box).dataset.tr || "", rcv: g("rcv"), pay: g("pay"), dlvDt: normDate(g("dlvDt")), dlvPl: g("dlvPl"), pj: g("pj").replace(/\s*\n\s*/g, " "),
+  /* 견적서 PDF 합계 줄 빼기(2026-11-30) — 체크를 끈 것만 보냄. 체크칸이 안 보이는 계정이 고치면 저장된 값 그대로 */
+  const hq = (k, o) => { const c = $(`[data-qh=${k}]`, box); return c ? !c.checked : !!it[o]; };
+  const hide = isS ? {} : { ...(hq("sup", "noSup") ? { noSup: true } : {}), ...(hq("sum", "noSum") ? { noSum: true } : {}) };
+  return { kind: isS ? "stmt" : "quote", ...hide, ...(isS ? { ref: it.ref, ...(it.refs && it.refs.length > 1 ? { refs: it.refs } : {}), valid: gv("valid") } : {}), id: it.id || "", date: normDate(g("date")), cust: g("cust"), trCd: $("[data-c=cust]", box).dataset.tr || "", rcv: g("rcv"), pay: g("pay"), dlvDt: normDate(g("dlvDt")), dlvPl: g("dlvPl"), pj: g("pj").replace(/\s*\n\s*/g, " "),
     rows, notes: $$("[data-n]", box).map((i, k) => k === 0 ? (isS ? CTRM_SNOTE0 : CTRM_QNOTE0) : i.value.trim()) };   /* 첫 줄은 고정 문구 (2026-10-27 사용자) */
 }
 /* 찾기 목록 — 칸 아래에 뜨는 작은 목록(업체 · 품목). 위아래 화살표 · Enter 로 고르기, 바깥 누르면 닫힘 */

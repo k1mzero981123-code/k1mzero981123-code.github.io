@@ -97,7 +97,7 @@
 :root[data-theme="dark"] .st.v-완료{color:#e6c14a}
 :root[data-theme="dark"] .rbar{background:#143122;color:#8fdcb0;border-color:#264a35}
 :root[data-theme="dark"] .cal .voff.half{color:#e6c14a}
-:root[data-theme="dark"] img.logoimg{content:url("/logo-dark.svg")}
+:root[data-theme="dark"] img.logoimg:not(.ko){content:url("/logo-dark.svg")}
 /* 물류 요청서(table.lf)는 다크에서도 흰 종이 그대로 — 글자색만 진하게 고정해 친 글이 보이게 */
 :root[data-theme="dark"] table.lf{background:#fff;border-color:#cfd8d3;color:#1b1f26}
 :root[data-theme="dark"] table.lf td{border-color:#e3e8e5}
@@ -209,6 +209,7 @@ select{cursor:pointer}
 .logoimg{height:26px;width:auto;display:block}
 .logoimg.sm{height:22px}
 .logoimg.lg{height:64px}
+.logoimg.ko{height:22px}.logoimg.sm.ko{height:19px}
 #login .mark .txt{display:flex;align-items:baseline;gap:8px}
 .topbar .mk .ctr{font-size:20px;font-weight:700;letter-spacing:-.05em;color:var(--high);font-style:italic;transform:skewX(-4deg)}
 .topbar .mk .en{font-size:12.5px;font-weight:600;color:var(--ink)}
@@ -2655,7 +2656,7 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 
 <script>
 "use strict";
-const BUILD = "20261130.111824";
+const BUILD = "20261203.132758";
 /* ───────────────────────── 기본 ───────────────────────── */
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -2814,8 +2815,15 @@ async function avatarPick(first){
     catch(err){ $("#mErr").textContent = err.message; } });
 }
 $("#myAv").addEventListener("click", () => avatarPick(false)); $("#meAv").addEventListener("click", () => avatarPick(false));
+/* 2026-12-03 사용자 "업무관리 사이트 로고 좀 바꿔줘": 위 띠 · 메뉴 줄 로고 = 회사 로고 원본(logo-ko.png, 글자로 그린 'Energy' 로고 대신).
+   관리자 먼저 — 팀원 공개는 사용자 답 뒤 LOGO_KO_TEAM 을 () => true 로 */
+const LOGO_KO_TEAM = () => true;   /* 2026-12-03 사용자 "모두에게" */
+function logoKoApply(u){
+  const on = !!u && (u.role === "admin" || LOGO_KO_TEAM());
+  document.querySelectorAll("#app img.logoimg").forEach(im => { im.classList.toggle("ko", on); const s = on ? "/logo-ko.png" : "/logo.svg"; if (im.getAttribute("src") !== s) im.setAttribute("src", s); im.alt = on ? "CTR에너지" : "CTR Energy"; });
+}
 function showApp(){
-  $("#buildT").textContent = "v" + BUILD; if (!tqT) topQuoteStart();
+  $("#buildT").textContent = "v" + BUILD; if (!tqT) topQuoteStart(); logoKoApply(S.user);
   $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
   const u = S.user; try{ if (u.role === "admin") localStorage.setItem("wm-newlogin", "1"); }catch{} $("#whoName").textContent = u.name; $("#whoRole").textContent = u.role === "admin" ? "(관리자)" : "";
   setAv($("#myAv"), u); $("#myName").textContent = `${u.name} · ${u.dept || "기자재"} ${u.role === "admin" ? "(관리자)" : ""}`; $("#myEm").textContent = u.id;

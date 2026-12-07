@@ -2176,6 +2176,8 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 .ctrmF table.ctrmQT input.r{text-align:right;font-variant-numeric:tabular-nums}
 .ctrmF table.ctrmQT [data-r=spec]{text-align:center}
 .ctrmW .ctrmQSum{display:flex;gap:18px;justify-content:flex-end}
+.ctrmQT td.ctrmQWp{text-align:right;padding-right:8px;color:var(--muted,#6b7670);font-size:12px;white-space:nowrap;background:var(--soft,rgba(0,0,0,.025))}   /* W당 단가 — 화면에만 (2026-12-07) */
+.ctrmQT.ctrmQNoWp td.ctrmQWp{display:none}
 .ctrmW .ctrmQSum>div{border:0;gap:8px}
 .ctrmW .ctrmQHide{display:flex;gap:14px;justify-content:flex-end;align-items:center;margin-top:6px;font-size:12.5px;color:var(--ink-2)}   /* 2026-11-30 견적서 PDF 합계 줄 넣기 체크 */
 .ctrmW .ctrmQHide label{display:inline-flex;gap:5px;align-items:center;cursor:pointer;width:auto;flex:none;white-space:nowrap;margin:0;padding:0;text-align:left}
@@ -2656,7 +2658,7 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 
 <script>
 "use strict";
-const BUILD = "20261203.132758";
+const BUILD = "20261207.143154";
 /* ───────────────────────── 기본 ───────────────────────── */
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -5761,7 +5763,8 @@ function ctrmQuoteForm(it){
   const v = (k) => esc(it[k] == null ? "" : it[k]), isS = it.kind === "stmt", grow = !isS || ctrmStmtMultiOn(), refs = isS && (it.refs || []).length > 1 ? it.refs : null, NN = isS ? 4 : 8, N0 = isS ? CTRM_SNOTE0 : CTRM_QNOTE0, NM = isS ? "거래명세서" : "견적서";
   /* 견적서 품목은 5줄 넘게(2026-11-03 사용자: "5개 밖에 못 쳐서 엔터치면 밑에 계속") — 마지막 줄 비고에서 Enter 면 줄이 늘어난다(최대 CTRM_QMAX). 거래명세서는 양식 5줄 */
   const used = (r) => r && (r.name || r.spec || (r.qty !== "" && r.qty != null) || (r.price !== "" && r.price != null));
-  const nRow = !grow ? 5 : Math.min(CTRM_QMAX, Math.max(5, (it.rows || []).reduce((m, r, i) => used(r) ? i + 1 : m, 0)));
+  const MX = isS ? CTRM_SMAX : CTRM_QMAX;   /* 견적서 30줄(16줄부터 PDF 2장, 2026-12-07) · 거래명세서 15줄 */
+  const nRow = !grow ? 5 : Math.min(MX, Math.max(5, (it.rows || []).reduce((m, r, i) => used(r) ? i + 1 : m, 0)));
   const rows = Array.from({ length: nRow }, (_, i) => (it.rows || [])[i] || { cd: "", name: "", spec: "", qty: "", price: "", note: "" });
   const notes = Array.from({ length: NN }, (_, i) => (it.notes || [])[i] || "");
   const dateIn = (k, ph) => `<span class="ctrmD"><input data-c="${k}" value="${v(k)}" placeholder="${ph}"><button type="button" class="ib" data-cal="${k}">📅</button></span>`;
@@ -5782,8 +5785,8 @@ function ctrmQuoteForm(it){
         </div>
       </section>
       <section class="ctrmC"><div class="ctrmST">품목 <span class="m">품목은 품목등록에서 찾기 · 규격은 숫자만 쳐도 단위가 붙어요</span></div>
-        <div class="ctrmQTW"><table class="ctrmQT"><colgroup><col style="width:30px"><col><col style="width:96px"><col style="width:44px"><col style="width:76px"><col style="width:104px"><col style="width:112px"><col style="width:96px"></colgroup>
-          <thead><tr><th>No.</th><th>${isS ? "납품 모델명" : "품목"}</th><th>규격</th><th>단위</th><th>수량</th><th>단가</th><th>금액</th><th>비고</th></tr></thead>
+        <div class="ctrmQTW"><table class="ctrmQT${isS ? " ctrmQNoWp" : ""}"><colgroup><col style="width:30px"><col><col style="width:${isS ? 96 : 84}px"><col style="width:44px"><col style="width:76px"><col style="width:${isS ? 104 : 96}px">${isS ? "" : '<col style="width:70px">'}<col style="width:${isS ? 112 : 104}px"><col style="width:96px"></colgroup>
+          <thead><tr><th>No.</th><th>${isS ? "납품 모델명" : "품목"}</th><th>규격</th><th>단위</th><th>수량</th><th>단가</th>${isS ? "" : '<th title="단가 ÷ 규격(W) — 화면에만, 견적서 PDF 에는 안 들어가요">W당 단가</th>'}<th>금액</th><th>비고</th></tr></thead>
           <tbody>${rows.map(ctrmQRowHtml).join("")}</tbody></table></div>
         ${!grow ? "" : `<div style="margin-top:6px"><button type="button" class="btn quiet" id="ctQAdd">＋ 품목 줄 추가</button></div>`}
         <div class="ctrmAmt ctrmQSum" id="ctQSum"></div>
@@ -5825,14 +5828,16 @@ function ctrmQuoteForm(it){
         const tr = t.closest("tr[data-qr]"), all = $$("tr[data-qr]", box);
         /* 2026-11-03 사용자 "엔터치니까 안 되는데" — 단가에서 Enter 쳐도(단가를 쓴 뒤) 새 줄. 비고는 눌러서 쓰거나 비고에서 Enter */
         if (grow && tr && (t.dataset.r === "note" ? $$("input", tr).some(x => x.value.trim()) : t.dataset.r === "price" && t.value.trim()) && tr === all[all.length - 1]){
-          if (all.length >= CTRM_QMAX){ toast(`품목은 ${CTRM_QMAX}줄까지 쓸 수 있어요 (PDF 한 장)`, true); }
+          if (all.length >= MX){ toast(`품목은 ${MX}줄까지 쓸 수 있어요`, true); }
           else { tr.insertAdjacentHTML("afterend", ctrmQRowHtml({}, all.length)); const nt = tr.nextElementSibling, ni = $("[data-r=name]", nt); nt.scrollIntoView({ block: "nearest" }); ni.focus(); return; } }
         const n = L2[(i2 < 0 ? i : i2) + 1]; if (n){ n.focus(); if (n.select) n.select(); } else $("#mOk").focus(); };
       if (e.isComposing || e.keyCode === 229){ t._entPend = true; setTimeout(go, 15); } else go(); }
     else if (e.key === "ArrowLeft" && !e.shiftKey && t.selectionStart === 0 && t.selectionEnd === 0 && i > 0){ e.preventDefault(); const pv = list[i - 1]; pv.focus(); const L = pv.value.length; try{ pv.setSelectionRange(L, L); }catch{} } });
   const calc = () => { let sup = 0;
     for (const tr of $$("tr[data-qr]", box)){ const q = ctrmQNum($("[data-r=qty]", tr).value), p = ctrmQNum($("[data-r=price]", tr).value), a = q !== "" && p !== "" ? q * p : "";
-      $("[data-amt]", tr).textContent = a === "" ? "" : num(Math.round(a)); sup += Number(a) || 0; }
+      $("[data-amt]", tr).textContent = a === "" ? "" : num(Math.round(a)); sup += Number(a) || 0;
+      /* W당 단가(WP) = 단가 ÷ 규격 W — 2026-12-07 사용자: "모듈 내역 정리할 때 옆에 WP 계산도 · 견적서에는 들어가면 안돼 · 116,100원 / 645 = 180 원". 화면에만(저장 · PDF 에 안 감), 규격이 W(kW 아님)일 때만 */
+      { const m = /^\s*([\d.,]+)\s*W\s*$/i.exec($("[data-r=spec]", tr).value), w = m ? Number(m[1].replace(/,/g, "")) : 0, el = $("[data-wp]", tr); if (el) el.textContent = w > 0 && p !== "" ? (p / w).toLocaleString("ko-KR", { maximumFractionDigits: 1 }) + "원" : ""; } }
     const vat = sup * 0.1;
     $("#ctQSum").innerHTML = sup ? `<div><span>공급가</span><b>${num(Math.round(sup))}</b></div><div><span>부가세</span><b>${num(Math.round(vat))}</b></div><div class="t"><span>합계</span><b>${num(Math.round(sup + vat))}원</b></div>` : ""; };
   const termPaint = () => { const c = $("[data-c=cust]", box).value.trim(), t = ctrmTermTxt(c), el = $("#ctQTerm");
@@ -5849,7 +5854,7 @@ function ctrmQuoteForm(it){
     else { const tr = f.closest("tr"); ctrmQFindWin("item", $("[data-r=name]", tr).value.trim(), (itm) => setItem(tr, itm)); } });
   box.addEventListener("focusout", (e) => { const t = e.target;
     if (t.dataset.c === "date" || t.dataset.c === "dlvDt") t.value = normDate(t.value);
-    if (t.dataset.r === "spec") t.value = ctrmQUnit(t.closest("tr").dataset.cd, t.value);
+    if (t.dataset.r === "spec"){ t.value = ctrmQUnit(t.closest("tr").dataset.cd, t.value); calc(); }   /* 645 → 645 W 로 바뀐 뒤 W당 단가도 */
     if (t.dataset.r === "qty" || t.dataset.r === "price"){ const n = ctrmQNum(t.value); t.value = n === "" ? "" : num(n); calc(); } });
   box.addEventListener("click", (e) => {
     const tb = e.target.closest("[data-term]"); if (tb){ const p = $("[data-c=pay]", box); p.value = tb.dataset.term; p.classList.remove("bad"); box.closest(".box").dataset.dirty = "1"; return; }
@@ -5860,9 +5865,9 @@ function ctrmQuoteForm(it){
   $("[data-c=cust]", box).dataset.tr = it.trCd || "";
   $("#ctPrev").onclick = () => ctrmPdfPost(ctrmQuoteRead(it));
   /* [＋ 품목 줄 추가] — Enter(맨 아래 줄 단가 · 비고) 말고도 눌러서 줄을 늘린다 (2026-11-03 사용자 "엔터 쳐도 추가 안 된다") */
-  const addRow = () => { const all = $$("tr[data-qr]", box); if (!grow || all.length >= CTRM_QMAX) return false; all[all.length - 1].insertAdjacentHTML("afterend", ctrmQRowHtml({}, all.length)); return true; };
+  const addRow = () => { const all = $$("tr[data-qr]", box); if (!grow || all.length >= MX) return false; all[all.length - 1].insertAdjacentHTML("afterend", ctrmQRowHtml({}, all.length)); return true; };
   if ($("#ctQAdd")) $("#ctQAdd").onclick = () => {
-    if (!addRow()){ toast(`품목은 ${CTRM_QMAX}줄까지 쓸 수 있어요 (PDF 한 장)`, true); return; }
+    if (!addRow()){ toast(`품목은 ${MX}줄까지 쓸 수 있어요`, true); return; }
     const nt = $$("tr[data-qr]", box).pop(); nt.scrollIntoView({ block: "nearest" }); $("[data-r=name]", nt).focus(); };
   /* 자동 임시저장 — 새 견적서는 'quote:new', 고치는 건 그 번호, 거래명세서는 출고번호 */
   const qh = $$("[data-qh]", box);   /* 합계 줄 넣기 체크도 자동 임시저장에 같이 */
@@ -5873,11 +5878,11 @@ function ctrmQuoteForm(it){
 /* 견적서 PDF '공급가 · 부가세 · 합계' · '합계' 줄 넣기 체크(2026-11-30 사용자: "순수 금액만 견적을 보내는 경우") — 관리자 먼저, 팀원에게 열 때 true */
 const CTRM_QHIDE_TEAM = false;
 const ctrmQHideOn = () => !!S.user && (S.user.role === "admin" || CTRM_QHIDE_TEAM);
-const CTRM_QMAX = 15;   /* 견적서 품목 최대 줄 — 서버 _quote.js QMAX 와 같게 (PDF 한 장에 들어가는 만큼) */
+const CTRM_QMAX = 30, CTRM_SMAX = 15;   /* 견적서 품목 최대 줄 — 서버 _quote.js QMAX · SMAX 와 같게. 2026-12-07 사용자 "30개까지": 견적서 30줄(16줄부터 PDF 2장), 거래명세서 15줄 그대로 */
 const ctrmQRowHtml = (r, i) => `<tr data-qr="${i}" data-cd="${esc(r.cd || "")}"><td class="n">${i + 1}</td>
             <td><span class="ctrmQS"><input data-r="name" value="${esc(r.name || "")}" placeholder="품목 찾기" autocomplete="off"><button type="button" class="ctrmQFind" data-qfind="item" title="품목 찾기">${CTRM_QFIND_SVG}</button></span></td><td><input data-r="spec" value="${esc(r.spec || "")}"></td><td class="n">EA</td>
             <td><input data-r="qty" inputmode="numeric" class="r" value="${r.qty === "" || r.qty == null ? "" : num(r.qty)}"></td><td><input data-r="price" inputmode="numeric" class="r" value="${r.price === "" || r.price == null ? "" : num(r.price)}"></td>
-            <td class="amt" data-amt="${i}"></td><td><input data-r="note" value="${esc(r.note || "")}"></td></tr>`;
+            <td class="ctrmQWp" data-wp></td><td class="amt" data-amt="${i}"></td><td><input data-r="note" value="${esc(r.note || "")}"></td></tr>`;
 const ctrmQNum = (s) => { s = String(s == null ? "" : s).replace(/[^\d.]/g, ""); return s === "" || isNaN(Number(s)) ? "" : Number(s); };
 function ctrmQuoteRead(it){
   const box = $("#modalHost .ctrmF"), g = (k) => $(`[data-c=${k}]`, box).value.trim();
@@ -5925,7 +5930,7 @@ function ctrmStmtSpec(cd, nm){
   return "";
 }
 const ctrmStmtPrefill = (d) => ({ kind: "stmt", ref: d.no, date: todayISO(), cust: d.cust, trCd: d.trCd, rcv: "-", pay: ctrmTermTxt(d.cust) || "", dlvDt: d.pre ? d.due : d.dt, dlvPl: d.pre ? "미출고" : "납품완료", valid: d.pre ? "미출고" : "납품완료", pj: d.pre && d.allSites ? d.allSites.split(" · ").map(ctrmStmtPj).join(" · ") : ctrmStmtPj(d.bigo),
-  rows: d.lines.slice(0, ctrmStmtMultiOn() ? CTRM_QMAX : 5).map(l => ({ cd: l[1], name: l[3] || l[2], spec: ctrmStmtSpec(l[1], l[2]), qty: l[4], price: l[5], note: "" })), notes: [CTRM_SNOTE0] });
+  rows: d.lines.slice(0, ctrmStmtMultiOn() ? CTRM_SMAX : 5).map(l => ({ cd: l[1], name: l[3] || l[2], spec: ctrmStmtSpec(l[1], l[2]), qty: l[4], price: l[5], note: "" })), notes: [CTRM_SNOTE0] });
 /* 거래명세서 합쳐 쓰기(2026-11-18 사용자) — 관리자 먼저. 팀원 공개는 사용자에게 물은 뒤 () => true */
 const ctrmStmtMultiOn = () => true;   /* 2026-11-18 사용자 "모두에게" */
 const ctrmSSels = () => (CTRM.sSels || []).filter(no => (CTRM.sRows || []).some(d => d.no === no));
@@ -5936,7 +5941,7 @@ function ctrmStmtPrefillN(ds){
   x.refs = ds.map(d => d.no); x.ref = ds[0].no;
   x.dlvDt = dts.length ? dts[dts.length - 1] : x.dlvDt;
   x.pj = [...new Set(one.flatMap(o => String(o.pj || "").split(" · ")).map(s => s.trim()).filter(Boolean))].join(" · ");
-  x.rows = ds.flatMap(d => d.lines.map(l => ({ cd: l[1], name: l[3] || l[2], spec: ctrmStmtSpec(l[1], l[2]), qty: l[4], price: l[5], note: "" }))).slice(0, CTRM_QMAX);
+  x.rows = ds.flatMap(d => d.lines.map(l => ({ cd: l[1], name: l[3] || l[2], spec: ctrmStmtSpec(l[1], l[2]), qty: l[4], price: l[5], note: "" }))).slice(0, CTRM_SMAX);
   return x;
 }
 const ctrmStmtSum = (d) => d.lines.reduce((t, l) => t + (Number(l[6]) || 0), 0);
@@ -6357,7 +6362,7 @@ $("#ctrmNew").addEventListener("click", async () => {   if (CTRM.kind === "stmt"
     const has = CTRM.list.filter(c => c.kind === "stmt" && ds.some(x => ctrmStmtHas(c, x.no)));
     if (d.pre) toast(`출고 전 주문이라 주문번호 ${ds.map(x => x.no).join(", ")}로 작성해요 — 납품장소 · 유효기간 = 미출고`);
     if (has.length && !(await askConfirm(`${ds.length > 1 ? "고른 건 중에" : "이 " + (d.pre ? "주문" : "출고") + " 건은"} 이미 거래명세서가 ${has.length}건 있어요.\n새로 하나 더 작성할까요?`, { title: "이미 작성한 건", ok: "새로 작성" }))) return;
-    const MX = ctrmStmtMultiOn() ? CTRM_QMAX : 5, nl = ds.reduce((t, x) => t + x.lines.length, 0);
+    const MX = ctrmStmtMultiOn() ? CTRM_SMAX : 5, nl = ds.reduce((t, x) => t + x.lines.length, 0);
     if (nl > MX) toast(`품목이 ${nl}줄이라 양식(${MX}줄)에 앞 ${MX}줄만 들어갑니다`, true);
     return ctrmQuoteForm(ds.length > 1 ? ctrmStmtPrefillN(ds) : ctrmStmtPrefill(d)); }
   if (CTRM.kind === "guar"){ const c = (CTRM.gRows || []).find(x => x.id === CTRM.gSel); if (!c) return toast("물품공급계약서를 먼저 골라 주세요", true);

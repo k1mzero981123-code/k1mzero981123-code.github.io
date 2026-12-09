@@ -1348,6 +1348,16 @@ table.chkT td.empty{color:var(--ink-4);padding:18px}
 .chkBd{font-size:12.5px;min-width:0}
 .chkTwo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .chkTwo.chkPo3{grid-template-columns:minmax(200px,.8fr) 1fr 1fr}   /* 발주등록 1단계: 발주 정보 | 발주서 파일 | 발주 요청 내용 (2026-10-29 사용자) */
+/* 발주서 위치(링크) 칸 — 2026-12-09 사용자: 사내 보안으로 파일 첨부가 막혀, 담당자가 저장한 SharePoint 폴더 주소를 넣어 둠 */
+.chkPm .chkPmC.poFileCell{flex-direction:column;gap:8px}
+.poLinkBox{flex:none;display:flex;flex-direction:column;background:var(--panel-2);border-radius:8px;padding:8px 10px}
+.poLinkBox .poLinkH{font-size:12px;font-weight:800;color:var(--ink-2);margin-bottom:3px}
+.poLinkBox .poLinkA{display:inline-flex;align-items:center;gap:4px;margin:2px 0 4px;padding:5px 10px;border-radius:7px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:12px;text-decoration:none;cursor:pointer;border:0;width:fit-content;word-break:break-all}
+.poLinkBox .poLinkA:hover{filter:brightness(.97)}
+.poLinkBox .poLinkRaw{font-size:11px;color:var(--ink-2);word-break:break-all;margin:3px 0;user-select:all;background:var(--panel);padding:4px 6px;border-radius:6px}
+.poLinkBox .poLinkIn{width:100%;height:30px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font-size:11.5px;padding:0 8px;outline:none;margin-top:2px}
+.poLinkBox .poLinkIn:focus{box-shadow:0 0 0 2px var(--accent-soft)}
+.poLinkBox .poLinkHint{font-size:11px;color:var(--ink-3);margin-top:3px;line-height:1.35}
 .chkOi{flex:1;background:var(--panel-2)}.chkOiG{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;font-size:12.5px;align-items:baseline}.chkOiG .l{color:var(--ink-3);font-weight:700;white-space:nowrap}.chkOiV{font-weight:700;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
 .chkPm .chkPmC{display:flex;min-width:0}
 .chkPm .chkPmC>.chkSl{flex:1;display:flex;flex-direction:column;min-height:104px}
@@ -2659,7 +2669,7 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 
 <script>
 "use strict";
-const BUILD = "20261209.114758";
+const BUILD = "20261209.140230";
 /* ───────────────────────── 기본 ───────────────────────── */
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -8809,6 +8819,19 @@ const chkEsAtOn = () => S.user && S.user.role === "admin";
 const chkEsAt = (it, key) => { if (!chkEsAtOn()) return null; const a = (it.vAt || {})[key]; if (a && a.at) return a;
   const l = (it.log || []).slice().reverse().find(x => x.t === key + " 변경"); return l ? { at: l.at, by: l.by } : null; };
 const chkErpNew = () => true;   /* 전산등록 세부 6줄 — 2026-11-04 관리자 먼저 → 같은 날 팀원 공개(사용자) */
+/* 발주서 위치(링크) 칸 — 2026-12-09 사용자: 사내 보안(PCFILTER)으로 파일 첨부가 막혀, 담당자가 발주서를 저장한 SharePoint 그 건 폴더 주소를 넣고 눌러서 연다. 위치는 바뀔 수 있어 늘 수정 가능. 관리자 먼저(PO_LINK_TEAM) */
+const PO_LINK_TEAM = false;
+function chkPoLinkHtml(it){
+  if (!PO_LINK_TEAM && !(S.user && S.user.role === "admin")) return "";
+  const link = String((it.v || {}).poLink || "").trim();
+  const isUrl = /^https?:\/\//i.test(link);
+  const open = !link ? "" : (isUrl
+    ? `<a class="poLinkA" href="${esc(encodeURI(link))}" target="_blank" rel="noopener" title="발주서를 저장한 폴더를 새 창에서 엽니다">📂 발주서 열기 (새 창)</a>`
+    : `<div class="poLinkRaw" title="브라우저에서 바로 못 여는 주소예요 — 드래그해 복사한 뒤 탐색기 주소창에 붙여넣기">${esc(link)}</div>`);
+  return `<div class="poLinkBox"><div class="poLinkH">📁 발주서 위치(링크)</div>${open}`
+    + `<input type="text" class="poLinkIn" data-cv="poLink" value="${esc(link)}" placeholder="발주서를 저장한 폴더 주소를 붙여넣어요">`
+    + `<div class="poLinkHint">SharePoint에 저장한 그 발주 건 폴더 주소 — 위치가 바뀌면 다시 붙여넣기</div></div>`;
+}
 async function chkVal(it, key, value){
   try{ await chkSave(it.id, { act: "val", id: it.id, key, value }); return chkLocal(it.id) || it; }
   catch(err){ toast(err.message, true); chkPaint(); return null; }
@@ -8879,7 +8902,7 @@ function chkPaint0(){
       /* 발주서: 왼쪽 체크(파일첨부 · 요청내용)로 고른 칸만, 두 칸 같은 크기 (2026-10-19 사용자) */
       if (k === "po"){ const u = chkUse(it, "po"), off = (on) => on ? "" : " chkOffB", ho = chkPoOpen(it) ? null : it.handoff || null, tLock = !!(ho && ho.ackAt);   /* 전산등록 전이면 전달 · 확인 잠금 없음 (2026-10-29) */
         const oiOn = true;   /* 발주 정보 칸 — 2026-10-29 관리자 먼저 → 같은 날 팀원 공개(사용자). 예상 납품일은 창 위에 있어 뺌 */
-        return `<div class="chkTwo chkPm${oiOn ? " chkPo3" : ""}">${oiOn ? `<div class="chkPmC">${chkOrdInfoHtml(it)}</div>` : ""}<div class="chkPmC${off(u.file)}">${slot("poFile", "발주서 파일", false, !!ho)}</div><div class="chkPmC${off(u.text)}"><div class="chkSl"><div class="chkSlH"><span>발주 요청 내용</span>${tLock ? `<span class="chkLock">🔒 확인됨</span>` : ""}</div><textarea data-cv="poText" placeholder="품목 · 수량 · 납기 등"${u.text && !tLock ? "" : " disabled"}>${esc(v.poText || "")}</textarea></div></div></div>` + chkHandoffHtml(it); }
+        return `<div class="chkTwo chkPm${oiOn ? " chkPo3" : ""}">${oiOn ? `<div class="chkPmC">${chkOrdInfoHtml(it)}</div>` : ""}<div class="chkPmC poFileCell${off(u.file)}">${slot("poFile", "발주서 파일", false, !!ho)}${chkPoLinkHtml(it)}</div><div class="chkPmC${off(u.text)}"><div class="chkSl"><div class="chkSlH"><span>발주 요청 내용</span>${tLock ? `<span class="chkLock">🔒 확인됨</span>` : ""}</div><textarea data-cv="poText" placeholder="품목 · 수량 · 납기 등"${u.text && !tLock ? "" : " disabled"}>${esc(v.poText || "")}</textarea></div></div></div>` + chkHandoffHtml(it); }
       /* 전산등록: 아마란스 · 업무자료 두 가지 체크(둘 다면 단계 자동 체크). 업무자료를 누르면 발주현황 내역을 골라 붙인다 */
       if (k === "erp"){ const tg = (key, l) => `<button type="button" class="chkPmB${v[key] === "Y" ? " on" : ""}" data-csend="${key}"><span class="chkVb">${v[key] === "Y" ? "✓" : ""}</span>${l}</button>`;
         const rows = chkLinkRows(it), nw = chkErpNew();

@@ -2669,7 +2669,7 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 
 <script>
 "use strict";
-const BUILD = "20261209.154141";
+const BUILD = "20261209.160828";
 /* ───────────────────────── 기본 ───────────────────────── */
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -8784,7 +8784,7 @@ async function chkStep(it, key, on){
     if (on && i >= ks.indexOf("erp") && (it.v || {}).erpWm === "Y" && !it.link) return toast("업무자료를 체크했으면 발주현황에서 발주 건을 먼저 골라 주세요.", true);   /* 2026-10-19 사용자 */
     if (on && key === "erp" && chkErpNew()){ const left = CHK_ERP_SUB.filter(([k2]) => !["Y", "N"].includes((it.v || {})[k2])).map(x => x[1]); if (left.length) return toast("완료 · 진행안함을 정해 주세요: " + left.join(" · "), true); }   /* 2026-11-04 사용자 — 세부 6줄 */
     else if (on && key === "erp" && !((it.v || {}).erpAmr === "Y" || (it.v || {}).erpWm === "Y")) return toast("아마란스 · 업무자료 중 등록한 것을 먼저 체크해 주세요.", true);   /* 2026-10-19 사용자 */
-    if (on && key === "po" && !chkPoFilled(it)) return toast("파일첨부 · 요청내용 중 체크한 칸에 발주서를 올리거나 적어 주세요.", true);
+    if (on && key === "po" && !chkPoFilled(it)) return toast("발주서 위치(링크)를 넣거나 요청 내용을 적어 주세요.", true);
   }
   if (it.type === "req"){   /* 허가증 먼저 (서버 api/checks.js 와 같은 규칙) */
     if (on && key !== "permit" && !chkSt(it, "permit")) return toast("허가증 접수를 먼저 해 주세요.", true);
@@ -8902,7 +8902,7 @@ function chkPaint0(){
       /* 발주서: 왼쪽 체크(파일첨부 · 요청내용)로 고른 칸만, 두 칸 같은 크기 (2026-10-19 사용자) */
       if (k === "po"){ const u = chkUse(it, "po"), off = (on) => on ? "" : " chkOffB", ho = chkPoOpen(it) ? null : it.handoff || null, tLock = !!(ho && ho.ackAt);   /* 전산등록 전이면 전달 · 확인 잠금 없음 (2026-10-29) */
         const oiOn = true;   /* 발주 정보 칸 — 2026-10-29 관리자 먼저 → 같은 날 팀원 공개(사용자). 예상 납품일은 창 위에 있어 뺌 */
-        return `<div class="chkTwo chkPm${oiOn ? " chkPo3" : ""}">${oiOn ? `<div class="chkPmC">${chkOrdInfoHtml(it)}</div>` : ""}<div class="chkPmC poFileCell${off(u.file)}">${slot("poFile", "발주서 파일", false, !!ho)}${chkPoLinkHtml(it)}</div><div class="chkPmC${off(u.text)}"><div class="chkSl"><div class="chkSlH"><span>발주 요청 내용</span>${tLock ? `<span class="chkLock">🔒 확인됨</span>` : ""}</div><textarea data-cv="poText" placeholder="품목 · 수량 · 납기 등"${u.text && !tLock ? "" : " disabled"}>${esc(v.poText || "")}</textarea></div></div></div>` + chkHandoffHtml(it); }
+        return `<div class="chkTwo chkPm${oiOn ? " chkPo3" : ""}">${oiOn ? `<div class="chkPmC">${chkOrdInfoHtml(it)}</div>` : ""}<div class="chkPmC poFileCell${chkPoNoFile(it) ? " poLinkOnly" : off(u.file)}">${chkPoNoFile(it) ? "" : slot("poFile", "발주서 파일", false, !!ho)}${chkPoLinkHtml(it)}</div><div class="chkPmC${off(u.text)}"><div class="chkSl"><div class="chkSlH"><span>발주 요청 내용</span>${tLock ? `<span class="chkLock">🔒 확인됨</span>` : ""}</div><textarea data-cv="poText" placeholder="품목 · 수량 · 납기 등"${u.text && !tLock ? "" : " disabled"}>${esc(v.poText || "")}</textarea></div></div></div>` + chkHandoffHtml(it); }
       /* 전산등록: 아마란스 · 업무자료 두 가지 체크(둘 다면 단계 자동 체크). 업무자료를 누르면 발주현황 내역을 골라 붙인다 */
       if (k === "erp"){ const tg = (key, l) => `<button type="button" class="chkPmB${v[key] === "Y" ? " on" : ""}" data-csend="${key}"><span class="chkVb">${v[key] === "Y" ? "✓" : ""}</span>${l}</button>`;
         const rows = chkLinkRows(it), nw = chkErpNew();
@@ -8947,14 +8947,15 @@ function chkPaint0(){
 const CHK_USE = {
   permit: { file: "permitUseFile", text: "permitUseText", l: ["첨부파일", "기재정보"],
     fh: (v, f) => !!((f.permitFile || []).length || (f.permitMod || []).length || (f.permitInv || []).length), th: (v) => !!(v.permitText || v.permitModText || v.permitInvText) },
-  po: { file: "poUseFile", text: "poUseText", l: ["파일첨부", "요청내용"], fh: (v, f) => !!(f.poFile || []).length, th: (v) => !!v.poText },
+  po: { file: "poUseFile", text: "poUseText", l: ["파일첨부", "요청내용"], fh: (v, f) => !!(f.poFile || []).length || !!String(v.poLink || "").trim(), th: (v) => !!v.poText },   /* 발주서 링크(poLink)도 '발주서 있음'으로 침 — 2026-12-09 */
 };
 function chkUse(it, g){ const U = CHK_USE[g], v = it.v || {}, f = it.f || {};
   return { file: v[U.file] === "Y" || U.fh(v, f), text: v[U.text] === "Y" || U.th(v, f) }; }   /* 내용이 있으면 늘 켜짐 — 첨부·작성돼 있으면 체크가 안 풀린다 (2026-10-19 사용자) */
 const chkPermitUse = (it) => chkUse(it, "permit");
 const chkUseHtml = (it, g) => { const u = chkUse(it, g), L2 = CHK_USE[g].l;
   const lk = g === "po" && !!it.handoff && !chkPoOpen(it);
-  return `<div class="chkPmU">${[["file", L2[0]], ["text", L2[1]]].map(([k, l]) => `<button type="button" class="chkPmB${u[k] ? " on" : ""}" data-cpuse="${k}" data-cpug="${g}"${lk ? " disabled" : ""}><span class="chkVb">${u[k] ? "✓" : ""}</span>${l}</button>`).join("")}</div>`; };
+  const pairs = (g === "po" && chkPoNoFile(it)) ? [["text", L2[1]]] : [["file", L2[0]], ["text", L2[1]]];   /* 새 발주등록 건은 파일첨부 체크 없이 요청내용만 (2026-12-09) */
+  return `<div class="chkPmU">${pairs.map(([k, l]) => `<button type="button" class="chkPmB${u[k] ? " on" : ""}" data-cpuse="${k}" data-cpug="${g}"${lk ? " disabled" : ""}><span class="chkVb">${u[k] ? "✓" : ""}</span>${l}</button>`).join("")}</div>`; };
 /* 발주서 상 예상 납품일 (2026-10-20 사용자) — 발주서 등록 칸 아래, 날짜 고르면 바로 저장 */
 const chkDueHtml = (it) => { const d = (it.v || {}).poDue || "", r = chkIsDone(it) ? null : chkDueLeft(d);
   return `<button type="button" class="chkDueTop${d ? "" : " empty"}" data-cdue title="눌러서 예상 납품일 고치기">📅 예상 납품일 <b>${d ? esc(d) : "미정"}</b>${r ? ` <span class="badge ${r[1]}">${r[0]}</span>` : ""}</button>`; };
@@ -8980,6 +8981,9 @@ const chkCanEdit = (it) => !!it && !it.deleted && (it.cby === S.user.name || (it
 /* 발주등록 발주서 칸(파일 · 요청 내용 · 예상 납품일)은 전산등록 단계가 체크되기 전까지 볼 수 있는 사람 모두가 고친다 — 전달 · 확인 잠금도 그때까지 풀림
    (2026-10-29 사용자: "담당자한테 하고 나서 일정 변경이 들어오는 경우 — 전산등록 완료 전에는 요청자나 다른 사람들이 변경할 수 있게"). 서버 poOpen 과 같은 기준 */
 const chkPoOpen = (it) => !!it && it.type === "ord" && !(it.st && it.st.erp);
+/* 이 시각(KST)부터 새로 만든 발주등록 건은 '발주서 파일' 첨부 칸을 없애고 발주서 위치(링크)만 쓴다 — 기존 건은 그대로(첨부 유지) (2026-12-09 사용자: "기존 건 다 없애는 게 아니라 이제부터 작성되는 건들만") */
+const PO_NO_FILE_FROM = "2026-12-09 16:10";
+const chkPoNoFile = (it) => !!it && it.type === "ord" && String(it.cat || "") >= PO_NO_FILE_FROM;
 const chkReqPo = (it) => !!it && it.cby !== S.user.name && (it.type === "ord" ? chkPoOpen(it) : it.type === "req" && (it.reqBy || it.cby) === S.user.name && !it.handoff);   /* 요청자 — 전달 전 1단계(발주서 / 허가증) 칸 */
 const chkRoMsg = (it) => toast(`담당자(진행자) ${it.cby} 님만 고칠 수 있어요.`, true);
 const chkPoFilled = (it) => { const u = chkUse(it, "po"), U = CHK_USE.po, v = it.v || {}, f = it.f || {}; return (u.file && U.fh(v, f)) || (u.text && U.th(v, f)); };
@@ -9738,7 +9742,7 @@ document.addEventListener("click", async (e) => {
     return; }
   if (e.target.closest("[data-chand]")){   /* 요청자 → 진행자 전달 */
     const isReq = it.type === "req";
-    if (isReq ? !chkPermitFilled(it) : !chkPoFilled(it)) return toast(isReq ? "허가증을 첨부하거나 기재정보를 적은 뒤에 전달해 주세요." : "요청 내용을 적거나 발주서를 첨부한 뒤에 전달해 주세요.", true);
+    if (isReq ? !chkPermitFilled(it) : !chkPoFilled(it)) return toast(isReq ? "허가증을 첨부하거나 기재정보를 적은 뒤에 전달해 주세요." : "발주서 위치(링크)를 넣거나 요청 내용을 적은 뒤에 전달해 주세요.", true);
     if (!(await askConfirm(isReq ? `${esc(it.cby)} 님에게 이 자료요청을 전달할까요?\n전달하면 첨부한 허가증은 바꿀 수 없고, 담당자가 확인하면 기재정보도 잠깁니다.` : `${esc(it.cby)} 님에게 이 발주 요청을 전달할까요?\n전달하면 첨부한 발주서는 바꿀 수 없고, 진행자가 확인하면 요청 내용도 잠깁니다.`, { title: "전달", ok: "전달하기" }))) return;
     try{ const j = await api("POST", "/api/checks", { act: "handoff", id: it.id }); chkPut(j.item); toast(`${it.cby} 님에게 전달했습니다.`); }catch(err){ toast(err.message, true); }
     return; }

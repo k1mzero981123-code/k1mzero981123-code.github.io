@@ -15,7 +15,7 @@
    이 PC 로컬(8090)에서는 아무것도 안 바꾼다. 서버 쪽 입구: edge/index.js */
 (function(){
   if (!/\.github\.io$/i.test(location.hostname)) return;
-  var BASE = "https://tzqnxmkfzmginhligcul.supabase.co/functions/v1", K = "wm-wsid";
+  var BASE = "https://ehzrtmpvnmlxrfjgyuyu.supabase.co/functions/v1", K = "wm-wsid";
   function tok(){ try{ return localStorage.getItem(K) || ""; }catch(e){ return ""; } }
   function setTok(t){ try{ if (t) localStorage.setItem(K, t); else localStorage.removeItem(K); }catch(e){} }
   function isApi(u){ return typeof u === "string" && u.indexOf("/api/") === 0; }
@@ -2658,7 +2658,7 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 
 <script>
 "use strict";
-const BUILD = "20261209.082602";
+const BUILD = "20261209.091839";
 /* ───────────────────────── 기본 ───────────────────────── */
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));

@@ -2669,7 +2669,7 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 
 <script>
 "use strict";
-const BUILD = "20261210.084948";
+const BUILD = "20261210.085207";
 /* ───────────────────────── 기본 ───────────────────────── */
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -8998,7 +8998,7 @@ const chkPoOpen = (it) => !!it && it.type === "ord" && !(it.st && it.st.erp);
 const PO_NO_FILE_FROM = "2026-12-09 16:10";
 const chkPoNoFile = (it) => !!it && it.type === "ord" && String(it.cat || "") >= PO_NO_FILE_FROM;
 /* 자료요청(허가증 접수 · 접수서류)도 발주등록처럼 SharePoint 폴더 링크로 관리 — 파일 첨부가 사내 보안(PCFILTER)으로 막힘 (2026-12-10 사용자) */
-const REQ_LINK_TEAM = false;   /* 관리자 먼저 — 팀원 공개는 사용자 지시 시 true */
+const REQ_LINK_TEAM = true;   /* 2026-12-10 사용자: 자료요청 허가증·접수서류 위치(링크) 칸 팀원 전체 공개 */
 const reqLinkOn = () => REQ_LINK_TEAM || !!(S.user && S.user.role === "admin");
 /* 이 시각(KST)부터 새로 만든 자료요청 건은 허가증 문서 · 접수서류 첨부 칸을 없애고 링크만 — 기존 건은 그대로(첨부 유지). 링크가 보이는 사람(관리자/팀공개)에게만 적용 */
 const REQ_NO_FILE_FROM = "2026-12-10 09:00";

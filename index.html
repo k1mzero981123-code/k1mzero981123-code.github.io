@@ -2669,7 +2669,7 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 
 <script>
 "use strict";
-const BUILD = "20261209.160828";
+const BUILD = "20261210.084948";
 /* ───────────────────────── 기본 ───────────────────────── */
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -8832,6 +8832,18 @@ function chkPoLinkHtml(it){
     + `<input type="text" class="poLinkIn" data-cv="poLink" value="${esc(link)}" placeholder="발주서를 저장한 폴더 주소를 붙여넣어요">`
     + `<div class="poLinkHint">SharePoint에 저장한 그 발주 건 폴더 주소 — 위치가 바뀌면 다시 붙여넣기</div></div>`;
 }
+/* 허가증 · 접수서류 위치(링크) — 발주서 링크(chkPoLinkHtml)와 같은 방식 (2026-12-10 사용자). openWord = '허가증' · '접수서류' */
+function chkLinkBox(it, key, title, openWord){
+  if (!reqLinkOn()) return "";
+  const link = String((it.v || {})[key] || "").trim();
+  const isUrl = /^https?:\/\//i.test(link);
+  const open = !link ? "" : (isUrl
+    ? `<a class="poLinkA" href="${esc(encodeURI(link))}" target="_blank" rel="noopener" title="${esc(openWord)}을(를) 저장한 폴더를 새 창에서 엽니다">📂 ${esc(openWord)} 열기 (새 창)</a>`
+    : `<div class="poLinkRaw" title="브라우저에서 바로 못 여는 주소예요 — 드래그해 복사한 뒤 탐색기 주소창에 붙여넣기">${esc(link)}</div>`);
+  return `<div class="poLinkBox"><div class="poLinkH">📁 ${esc(title)}</div>${open}`
+    + `<input type="text" class="poLinkIn" data-cv="${esc(key)}" value="${esc(link)}" placeholder="${esc(openWord)}을(를) 저장한 SharePoint 폴더 주소를 붙여넣어요">`
+    + `<div class="poLinkHint">SharePoint에 저장한 그 폴더 주소 — 위치가 바뀌면 다시 붙여넣기</div></div>`;
+}
 async function chkVal(it, key, value){
   try{ await chkSave(it.id, { act: "val", id: it.id, key, value }); return chkLocal(it.id) || it; }
   catch(err){ toast(err.message, true); chkPaint(); return null; }
@@ -8883,7 +8895,7 @@ function chkPaint0(){
         /* 왼쪽 체크(첨부파일 · 기재정보)로 고른 칸만 쓸 수 있다, 두 칸 크기 같게 (2026-10-19 사용자) */
         const u = chkPermitUse(it), off = (on) => on ? "" : " chkOffB";
         const ho = it.handoff || null, tLock = !!(ho && ho.ackAt);
-        return `<div class="chkTwo chkPm"><div class="chkPmC${off(u.file)}">${slot("permitFile", chkPermitMulti() ? "허가증 문서" : "허가증 문서 (1개)", !chkPermitMulti(), !!ho)}</div><div class="chkPmC${off(u.text)}"><div class="chkSl"><div class="chkSlH"><span>허가증 기재정보</span>${tLock ? `<span class="chkLock">🔒 확인됨</span>` : ""}</div><textarea data-cv="permitText" placeholder="허가번호 · 발급일 · 기자재 등"${u.text && !tLock ? "" : " disabled"}>${esc(v.permitText != null ? v.permitText : oldT)}</textarea></div></div></div>`
+        return `<div class="chkTwo chkPm"><div class="chkPmC poFileCell${chkReqNoFile(it) ? " poLinkOnly" : off(u.file)}">${chkReqNoFile(it) ? "" : slot("permitFile", chkPermitMulti() ? "허가증 문서" : "허가증 문서 (1개)", !chkPermitMulti(), !!ho)}${chkLinkBox(it, "permitLink", "허가증 위치(링크)", "허가증")}</div><div class="chkPmC${off(u.text)}"><div class="chkSl"><div class="chkSlH"><span>허가증 기재정보</span>${tLock ? `<span class="chkLock">🔒 확인됨</span>` : ""}</div><textarea data-cv="permitText" placeholder="허가번호 · 발급일 · 기자재 등"${u.text && !tLock ? "" : " disabled"}>${esc(v.permitText != null ? v.permitText : oldT)}</textarea></div></div></div>`
           + ((f.permitMod || []).length || (f.permitInv || []).length ? `<div class="chkTwo" style="margin-top:6px">${slot("permitMod", "예전 칸 · 모듈")}${slot("permitInv", "예전 칸 · 인버터")}</div>` : "") + chkHandoffHtml(it); }
       if (k === "mfr"){ const vs = chkTypeRows(it, "mfr"), mc = v.mfrChk || {};   /* 모듈 : 구매처 / 인버터 : 구매처 — 품목마다 체크 (2026-10-19 사용자) */
         if (!vs.length) return txt("mfrName", it.link ? "제조사 이름 (연결된 건에 구매처가 없습니다)" : "제조사 이름 — 발주현황과 연결하면 구매처가 자동으로 나옵니다");
@@ -8891,8 +8903,9 @@ function chkPaint0(){
           + (!it.link && v.mfrName ? `<div class="chkE">예전에 적은 제조사: ${esc(v.mfrName)}</div>` : ""); }   /* 고정값으로 만든 줄 — 발주내역 단추는 없음, 예전에 손으로 적은 값은 아래에 */
       /* 접수서류: 모듈(플래시데이터 · KS인증서) + 인버터(시험성적서 · KS인증서) — 넷 다 있어야 체크 */
       if (k === "docs"){ const dk = chkDocKinds(it), no = (on) => on ? "" : " chkOffB", tag = (on) => on ? "" : ` <span class="chkLock">${dk.na ? "미지정" : "발주 없음"}</span>`;   /* 발주 안 한 품목은 흐리게 잠금 */
-        return `<div class="chkTwo"><div class="chkCol${no(dk.mod)}"><div class="chkColH">모듈${tag(dk.mod)}</div>${slot("docModFlash", "플래시데이터", false, false, true)}${slot("docModKs", "KS인증서", false, false, true)}</div><div class="chkCol${no(dk.inv)}"><div class="chkColH">인버터${tag(dk.inv)}</div>${slot("docInvTest", "시험성적서", false, false, true)}${slot("docInvKs", "KS인증서", false, false, true)}</div></div>`
-        + ((f.docMod || []).length || (f.docInv || []).length ? `<div class="chkTwo" style="margin-top:6px">${slot("docMod", "예전 칸 · 모듈")}${slot("docInv", "예전 칸 · 인버터")}</div>` : "") + certOther(); }
+        const docFiles = chkReqNoFile(it) ? "" : (`<div class="chkTwo"><div class="chkCol${no(dk.mod)}"><div class="chkColH">모듈${tag(dk.mod)}</div>${slot("docModFlash", "플래시데이터", false, false, true)}${slot("docModKs", "KS인증서", false, false, true)}</div><div class="chkCol${no(dk.inv)}"><div class="chkColH">인버터${tag(dk.inv)}</div>${slot("docInvTest", "시험성적서", false, false, true)}${slot("docInvKs", "KS인증서", false, false, true)}</div></div>`
+          + ((f.docMod || []).length || (f.docInv || []).length ? `<div class="chkTwo" style="margin-top:6px">${slot("docMod", "예전 칸 · 모듈")}${slot("docInv", "예전 칸 · 인버터")}</div>` : ""));
+        return docFiles + chkLinkBox(it, "docsLink", "접수서류 위치(링크)", "접수서류") + certOther(); }
       /* 2-3 전달: 서류마다 따로 체크 — 모듈 : 플래시데이터 · KS인증서 / 인버터 : 시험성적서 · KS인증서 (2026-10-19 사용자). 세부에 발주처 */
       if (k === "send"){ const cs = chkSendRows(it), sc = v.sendChk || {};
         if (!cs.length) return txt("sendTo", it.link ? "전달한 곳 (연결된 건에 발주처가 없습니다)" : "전달한 곳 — 발주현황과 연결하면 발주처가 자동으로 나옵니다");
@@ -8946,7 +8959,7 @@ function chkPaint0(){
 /* 칸 고르기 체크 — 허가증(첨부파일 · 기재정보) · 발주서(파일첨부 · 요청내용, 2026-10-19) 같은 방식 */
 const CHK_USE = {
   permit: { file: "permitUseFile", text: "permitUseText", l: ["첨부파일", "기재정보"],
-    fh: (v, f) => !!((f.permitFile || []).length || (f.permitMod || []).length || (f.permitInv || []).length), th: (v) => !!(v.permitText || v.permitModText || v.permitInvText) },
+    fh: (v, f) => !!((f.permitFile || []).length || (f.permitMod || []).length || (f.permitInv || []).length) || !!String(v.permitLink || "").trim(), th: (v) => !!(v.permitText || v.permitModText || v.permitInvText) },   /* 허가증 링크도 '허가증 있음'으로 침 (2026-12-10) */
   po: { file: "poUseFile", text: "poUseText", l: ["파일첨부", "요청내용"], fh: (v, f) => !!(f.poFile || []).length || !!String(v.poLink || "").trim(), th: (v) => !!v.poText },   /* 발주서 링크(poLink)도 '발주서 있음'으로 침 — 2026-12-09 */
 };
 function chkUse(it, g){ const U = CHK_USE[g], v = it.v || {}, f = it.f || {};
@@ -8954,7 +8967,7 @@ function chkUse(it, g){ const U = CHK_USE[g], v = it.v || {}, f = it.f || {};
 const chkPermitUse = (it) => chkUse(it, "permit");
 const chkUseHtml = (it, g) => { const u = chkUse(it, g), L2 = CHK_USE[g].l;
   const lk = g === "po" && !!it.handoff && !chkPoOpen(it);
-  const pairs = (g === "po" && chkPoNoFile(it)) ? [["text", L2[1]]] : [["file", L2[0]], ["text", L2[1]]];   /* 새 발주등록 건은 파일첨부 체크 없이 요청내용만 (2026-12-09) */
+  const pairs = ((g === "po" && chkPoNoFile(it)) || (g === "permit" && chkReqNoFile(it))) ? [["text", L2[1]]] : [["file", L2[0]], ["text", L2[1]]];   /* 새 건은 첨부 체크 없이 기재정보/요청내용만 (발주등록 2026-12-09 · 자료요청 2026-12-10) */
   return `<div class="chkPmU">${pairs.map(([k, l]) => `<button type="button" class="chkPmB${u[k] ? " on" : ""}" data-cpuse="${k}" data-cpug="${g}"${lk ? " disabled" : ""}><span class="chkVb">${u[k] ? "✓" : ""}</span>${l}</button>`).join("")}</div>`; };
 /* 발주서 상 예상 납품일 (2026-10-20 사용자) — 발주서 등록 칸 아래, 날짜 고르면 바로 저장 */
 const chkDueHtml = (it) => { const d = (it.v || {}).poDue || "", r = chkIsDone(it) ? null : chkDueLeft(d);
@@ -8984,6 +8997,12 @@ const chkPoOpen = (it) => !!it && it.type === "ord" && !(it.st && it.st.erp);
 /* 이 시각(KST)부터 새로 만든 발주등록 건은 '발주서 파일' 첨부 칸을 없애고 발주서 위치(링크)만 쓴다 — 기존 건은 그대로(첨부 유지) (2026-12-09 사용자: "기존 건 다 없애는 게 아니라 이제부터 작성되는 건들만") */
 const PO_NO_FILE_FROM = "2026-12-09 16:10";
 const chkPoNoFile = (it) => !!it && it.type === "ord" && String(it.cat || "") >= PO_NO_FILE_FROM;
+/* 자료요청(허가증 접수 · 접수서류)도 발주등록처럼 SharePoint 폴더 링크로 관리 — 파일 첨부가 사내 보안(PCFILTER)으로 막힘 (2026-12-10 사용자) */
+const REQ_LINK_TEAM = false;   /* 관리자 먼저 — 팀원 공개는 사용자 지시 시 true */
+const reqLinkOn = () => REQ_LINK_TEAM || !!(S.user && S.user.role === "admin");
+/* 이 시각(KST)부터 새로 만든 자료요청 건은 허가증 문서 · 접수서류 첨부 칸을 없애고 링크만 — 기존 건은 그대로(첨부 유지). 링크가 보이는 사람(관리자/팀공개)에게만 적용 */
+const REQ_NO_FILE_FROM = "2026-12-10 09:00";
+const chkReqNoFile = (it) => reqLinkOn() && !!it && it.type === "req" && String(it.cat || "") >= REQ_NO_FILE_FROM;
 const chkReqPo = (it) => !!it && it.cby !== S.user.name && (it.type === "ord" ? chkPoOpen(it) : it.type === "req" && (it.reqBy || it.cby) === S.user.name && !it.handoff);   /* 요청자 — 전달 전 1단계(발주서 / 허가증) 칸 */
 const chkRoMsg = (it) => toast(`담당자(진행자) ${it.cby} 님만 고칠 수 있어요.`, true);
 const chkPoFilled = (it) => { const u = chkUse(it, "po"), U = CHK_USE.po, v = it.v || {}, f = it.f || {}; return (u.file && U.fh(v, f)) || (u.text && U.th(v, f)); };
@@ -9375,8 +9394,8 @@ async function chkCertSync(it, to){
   if (S.page === "cert") renderCert();
 }
 const chkPermitFilled = (it) => { const v = it.v || {}, f = it.f || {};
-  const fh = !!((f.permitFile || []).length || (f.permitMod || []).length || (f.permitInv || []).length), th = !!(v.permitText || v.permitModText || v.permitInvText);
-  return fh || th; };   /* 체크한 칸(첨부파일 · 기재정보)에 내용이 있어야 */   /* 문서든 기재정보든 하나만 있으면 */
+  const fh = !!((f.permitFile || []).length || (f.permitMod || []).length || (f.permitInv || []).length), th = !!(v.permitText || v.permitModText || v.permitInvText), lh = !!String(v.permitLink || "").trim();
+  return fh || th || lh; };   /* 체크한 칸(첨부파일 · 기재정보)에 내용이 있어야 · 허가증 위치(링크)도 인정 (2026-12-10) */
 /* 연결된 발주 건의 구매처 — 구매처 하나에 품목 · 제조사 · 용량 · 수량 */
 function chkVendors(it){
   const rows = chkCertRows(it).length ? chkCertRows(it) : chkLinkRows(it), m = new Map();
@@ -9433,6 +9452,7 @@ function chkDocKinds(it){
   return { mod: rows.some(r => r.item === "모듈"), inv: rows.some(r => r.item === "인버터") };
 }
 function chkDocsMiss(it){
+  if (String((it.v || {}).docsLink || "").trim()) return [];   /* 접수서류 위치(링크)가 있으면 서류 다 받은 것으로 침 (2026-12-10) */
   const cRows = chkCertRows(it), cSet = new Set(cRows.flatMap(r => (r.files || []).map(x => x.p))), f = it.f || {}, dk = chkDocKinds(it);
   const no = (it.v || {}).docNo || {}, has = (k) => no[k] === "Y" || (f[k] || []).some(x => !x.oid || !cRows.length || cSet.has(x.p));   /* 미요청 = 있는 것으로 */
   return [["docModFlash", "모듈 플래시데이터", dk.mod], ["docModKs", "모듈 KS인증서", dk.mod], ["docInvTest", "인버터 시험성적서", dk.inv], ["docInvKs", "인버터 KS인증서", dk.inv]].filter(([k, , need]) => need && !has(k)).map(x => x[1]);

@@ -2669,7 +2669,7 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 
 <script>
 "use strict";
-const BUILD = "20261209.140230";
+const BUILD = "20261209.154141";
 /* ───────────────────────── 기본 ───────────────────────── */
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -8820,7 +8820,7 @@ const chkEsAt = (it, key) => { if (!chkEsAtOn()) return null; const a = (it.vAt 
   const l = (it.log || []).slice().reverse().find(x => x.t === key + " 변경"); return l ? { at: l.at, by: l.by } : null; };
 const chkErpNew = () => true;   /* 전산등록 세부 6줄 — 2026-11-04 관리자 먼저 → 같은 날 팀원 공개(사용자) */
 /* 발주서 위치(링크) 칸 — 2026-12-09 사용자: 사내 보안(PCFILTER)으로 파일 첨부가 막혀, 담당자가 발주서를 저장한 SharePoint 그 건 폴더 주소를 넣고 눌러서 연다. 위치는 바뀔 수 있어 늘 수정 가능. 관리자 먼저(PO_LINK_TEAM) */
-const PO_LINK_TEAM = false;
+const PO_LINK_TEAM = true;   /* 2026-12-09 사용자: 발주등록 발주서 위치(링크) 칸 팀원 전체 공개 */
 function chkPoLinkHtml(it){
   if (!PO_LINK_TEAM && !(S.user && S.user.role === "admin")) return "";
   const link = String((it.v || {}).poLink || "").trim();

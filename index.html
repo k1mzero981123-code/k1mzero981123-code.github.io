@@ -2669,7 +2669,7 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 
 <script>
 "use strict";
-const BUILD = "20261215.133221";
+const BUILD = "20261215.161507";
 /* ───────────────────────── 기본 ───────────────────────── */
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -2901,7 +2901,11 @@ function afterBoot(){ switchPage("main"); if (!S.user.avatar && !S.user._preview
 function resumeState(){ try{ const j = JSON.parse(sessionStorage.getItem("wm-resume") || "null"); sessionStorage.removeItem("wm-resume"); return j && Date.now() - j.at < 60000 ? j : null; }catch{ return null; } }
 async function boot(deferUI){ try{ S.team = (await api("GET", "/api/team")).list; }catch{}   /* 담당자 목록 — 과제 담당자 고르기 등에 바로 필요하다 */
   await loadAll(); await loadReqs(); startPoll(); rcLoad(); ipLoad(); chkPreload(); const rs = resumeState(); if (rs && !deferUI){ switchPage(rs.page || "main"); banner("✓ 새 판으로 새로고침되었습니다 — 보던 화면 그대로입니다"); } else if (!deferUI){ switchPage("main"); if (!S.user.avatar && !S.user._preview) setTimeout(() => avatarPick(true), 300); else { latePopup(); chkLatePopup();   /* 로그인 때는 납품한 현장 팝업 하나만 — 선입고 · 물류 · 과제 팝업은 안 띄운다 (2026-09-30 사용자) */ } } loadGridNote(); try{ S.team = (await api("GET", "/api/team")).list; buildLists(); renderSched(); renderLogi(); }catch{} loadBoards(); }
-async function loadAll(soft){ const j = await api("GET", "/api/orders");
+/* 바뀐 줄만 받기 (2026-12-15) — 조용한 갱신은 지난번 뒤에 바뀐 줄 · 지운 줄만. 처음 · 직접 새로고침 · 3시간마다 한 번은 전체 */
+async function loadAll(soft){ const part = !!(soft && S.rows.length && S.ordNow && Date.now() - (S.ordFull || 0) < 3 * 3600e3);
+  const j = await api("GET", "/api/orders" + (part ? "?since=" + encodeURIComponent(S.ordNow) : ""));
+  if (j.delta){ const m = new Map(S.rows.map(r => [r.id, r])); for (const id of (j.del || [])) m.delete(id); for (const r of j.rows) m.set(r.id, r); j.rows = [...m.values()].sort((a, b) => (a.ord - b.ord) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); } else S.ordFull = Date.now();
+  S.ordNow = j.now || "";
   if (soft && S.rows.length){   /* 조용한 갱신: 바뀐 줄만 바꿔 넣고, 화면은 그 자리 그대로 */
     const old = new Map(S.rows.map(r => [r.id, r])); let changed = 0;
     S.rows = j.rows.map(n => { const o = old.get(n.id); if (o && JSON.stringify(o) === JSON.stringify(n)) return o; changed++; return n; });
@@ -8684,7 +8688,19 @@ const chkOn = () => !!S.user && (S.user.role === "admin" || CHK_TEAM);
 S.chk = null; S.chkType = "req"; S.chkDone = false; S.chkOpenId = null;
 /* 삭제 승인된 건은 S.chkDel 로 따로 — 목록·알림에서는 빠지고 맨 아래 '삭제된 건'에만 (2026-10-19 사용자) */
 const chkSplit = (list) => { S.chk = list.filter(x => !x.deleted); S.chkDel = list.filter(x => x.deleted).sort((a, b) => String(b.deleted.at || "").localeCompare(String(a.deleted.at || ""))); };
-async function chkLoad(){ if (!chkOn()) return; try{ chkSplit((await api("GET", "/api/checks")).list || []); }catch(err){ if (!S.chk) S.chk = []; toast(err.message, true); } chkRender(); chkPaint(); }
+/* 바뀐 건만 받기 (2026-12-15) — 처음 한 번만 전체, 그 뒤엔 지난번 뒤에 바뀐 건 · 없어진 건만 받아 사본(S.chkRaw)에 합친다. 3시간마다 한 번은 전체.
+   사본은 글자로 둔다 — 화면에서 미리 바꿔 둔 값이 섞이지 않고 늘 서버 값으로 다시 맞춰지게(예전 전체 받기와 같음) */
+const RAW_FULL_MS = 3 * 3600e3;
+async function chkFetch(){
+  const C = S.chkRaw && S.chkRaw.uid === S.user.id && Date.now() - S.chkRaw.full < RAW_FULL_MS ? S.chkRaw : null, uid = S.user.id;
+  const j = await api("GET", "/api/checks" + (C ? "?since=" + encodeURIComponent(C.now) : ""));
+  const m = j.delta && C ? C.m : new Map();
+  for (const id of (j.del || [])) m.delete(id);
+  for (const x of (j.list || [])) m.set(x.id, JSON.stringify(x));
+  S.chkRaw = j.now ? { uid, m, now: j.now, full: j.delta && C ? C.full : Date.now() } : null;
+  return [...m.keys()].sort().map(k => JSON.parse(m.get(k)));
+}
+async function chkLoad(){ if (!chkOn()) return; try{ chkSplit(await chkFetch()); }catch(err){ if (!S.chk) S.chk = []; toast(err.message, true); } chkRender(); chkPaint(); }
 const chkSt = (it, k) => (it.st || {})[k] || null;
 const chkIsDone = (it) => !!chkSt(it, "done");
 const chkProg = (it) => { const st = CHK_T[it.type].steps; return [st.filter(([k]) => chkSt(it, k)).length, st.length]; };
@@ -8809,7 +8825,7 @@ function chkSave(id, body){
     (err) => { const left = S.chkBusy.get(id) - 1; S.chkBusy.set(id, left); if (left <= 0) chkResync(id); throw err; });
 }
 /* 실패하면 서버 것으로 다시 맞춘다(화면만 바뀐 채 남지 않게) */
-async function chkResync(id){ try{ const l = (await api("GET", "/api/checks")).list || []; const x = l.find(y => y.id === id); if (x) chkPut(x); }catch{} }
+async function chkResync(id){ try{ const l = await chkFetch(); const x = l.find(y => y.id === id); if (x) chkPut(x); }catch{} }
 const chkIsBusy = () => [...(S.chkBusy || new Map()).values()].some(n => n > 0);
 /* 발주등록 2. 전산등록 세부 6줄 (2026-11-04 사용자: "각각 별도로, 등록하지 않아도 되는 건 진행안함") — 관리자 화면 먼저, 팀원은 예전 아마란스 · 업무자료 */
 const CHK_ERP_SUB = [["erpOrd", "주문등록"], ["erpPo", "발주등록"], ["erpEtc", "전산(타사)"], ["erpPrt", "인쇄"], ["erpWm", "업무자료"], ["erpExp", "지출결의서"]];
@@ -9038,7 +9054,7 @@ const chkPoFilled = (it) => { const u = chkUse(it, "po"), U = CHK_USE.po, v = it
 /* 로그인 때 내 자료요청 중 경과일 3일 이상 · 미완료 건 알림 (2026-10-19 사용자: 날짜 팝업과 따로 하나 더). 날짜 팝업이 떠 있으면 닫힌 뒤에 띄운다 */
 async function chkLatePopup(){
   if (!chkOn() || S.user._preview) return;
-  try{ if (!S.chk) chkSplit((await api("GET", "/api/checks")).list || []); }catch{ return; }
+  try{ if (!S.chk) chkSplit(await chkFetch()); }catch{ return; }
   const list = (S.chk || []).filter(it => it.type === "req" && it.cby === S.user.name && !chkIsDone(it) && (chkDays(it) || { n: 0 }).n >= 3)
     .sort((a, b) => chkDays(b).n - chkDays(a).n);
   if (!list.length) return;
@@ -9494,7 +9510,7 @@ function chkOrdLinkHtml(r){
   return `<span class="qkChk">${l.map(it => { const [n, tot] = chkProg(it); return `<button type="button" class="ib" data-chkgo="${esc(it.id)}" title="${esc(it.title)} — 업무 체크리스트 열기">📋 ${esc(CHK_T[it.type].name)} ${n}/${tot}${chkIsDone(it) ? " ✓" : ""}</button>`; }).join("")}</span>`;
 }
 /* 시작할 때 체크리스트를 미리 받아 둔다 — 발주현황 · 인증서 관리 창의 체크리스트 단추용 (화면은 안 바꿈) */
-async function chkPreload(){ if (!chkOn() || S.chk){ chkPeopleRender(); chkHandoffPopup(); chkIssHelpPopup(); chkReqInfoPopup(); chkOrdInfoPopup(); return; } try{ chkSplit((await api("GET", "/api/checks")).list || []); }catch{} chkPeopleRender(); setTimeout(() => { chkHandoffPopup(); chkIssHelpPopup(); chkReqInfoPopup(); chkOrdInfoPopup(); }, 1200); }
+async function chkPreload(){ if (!chkOn() || S.chk){ chkPeopleRender(); chkHandoffPopup(); chkIssHelpPopup(); chkReqInfoPopup(); chkOrdInfoPopup(); return; } try{ chkSplit(await chkFetch()); }catch{} chkPeopleRender(); setTimeout(() => { chkHandoffPopup(); chkIssHelpPopup(); chkReqInfoPopup(); chkOrdInfoPopup(); }, 1200); }
 /* 메인 오른쪽 "진행 중인 업무" — 관리자는 박성환 · 김태헌 두 사람을 나눠서, 팀원은 본인 것만 (2026-10-19 사용자). 줄을 누르면 체크리스트 */
 const CHK_PEOPLE = ["박성환", "김태헌"];
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-ppgo]"); if (!g) return; S.chkType = g.dataset.ppgo; switchPage("notice"); chkRender(); });
@@ -9621,7 +9637,7 @@ document.addEventListener("click", async (e) => {
 /* 1분마다 체크리스트를 다시 받아 전달 · 확인을 바로 반영 (체크리스트 창이 열려 있으면 건너뜀) */
 setInterval(async () => {
   if (!S.user || !chkOn() || S.chkOpenId || document.hidden || chkIsBusy()) return;
-  try{ chkSplit((await api("GET", "/api/checks")).list || []); chkRender(); chkHandoffPopup(); chkIssHelpPopup(); chkReqInfoPopup(); chkOrdInfoPopup(); }catch{}
+  try{ chkSplit(await chkFetch()); chkRender(); chkHandoffPopup(); chkIssHelpPopup(); chkReqInfoPopup(); chkOrdInfoPopup(); }catch{}
 }, 60000);
 /* 진행자 고르기 — 계정 이름 + 프로필 이모지 (과제 부여, 2026-10-19 사용자: 이름 안 잘리게 · 이모지도) */
 const chkPeopleNames = () => [...new Set([...(S.team || []).map(t => t.name), S.user.name])].filter(Boolean);

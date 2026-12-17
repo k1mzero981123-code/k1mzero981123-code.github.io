@@ -2669,7 +2669,7 @@ table.ctrmQT td.amt{text-align:right;padding-right:8px;font-variant-numeric:tabu
 
 <script>
 "use strict";
-const BUILD = "20261215.161507";
+const BUILD = "20261217.105709";
 /* ───────────────────────── 기본 ───────────────────────── */
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -8907,14 +8907,16 @@ document.addEventListener("click", (e) => {
 function chkLockRO(){
   const box = $("#chkM"); if (!box) return;
   const it = (S.chk || []).find(x => x.id === S.chkOpenId); box.classList.toggle("chkRO", !!it && !chkCanEdit(it)); if (!it || chkCanEdit(it)) return;
+  const own = chkMineC(it);   /* 남의 건 = 보기만 (2026-12-17) */
+  if (!own) for (const el of $$("[data-cdelreq], [data-cdelnow], [data-cdelx], [data-cnback]", box)) el.classList.add("hidden");
   const po = chkReqPo(it);   /* 발주등록 요청자 — 전달 전 발주서 칸은 열어 둠 */
-  const keep = (el) => el.matches("[data-cpok]") || (po && !!el.closest('.chkI:first-child .chkBd, .chkI:first-child .chkPmU, .chkHo, [data-cdue]'));   /* data-cpok = 보기 전용이어도 쓰는 것(업무대응 진행사항 등) */
+  const keep = (el) => (own && el.matches("[data-cpok]")) || (po && !!el.closest('.chkI:first-child .chkBd, .chkI:first-child .chkPmU, .chkHo, [data-cdue]'));   /* data-cpok = 보기 전용이어도 쓰는 것(업무대응 진행사항 등) */
   for (const el of $$('.chkL button, .chkL input, .chkL textarea, .chkL select, [data-cedit], [data-cdue], [data-cpick], [data-cunlink], .chkPkBox input', box)){
     if (el.closest(".chkHo") && !el.matches("[data-cack]") && !po) continue;   /* 전달 · 확인 줄은 각자 단추 규칙대로 */
     if (keep(el) || el.matches("[data-cack], [data-chand], [data-cordt]")) continue;
     el.disabled = true; el.classList.add("chkRoOff"); }
   for (const el of $$('.chkL .chkSlH label.ib, .chkL .chkX', box)) if (!keep(el)) el.classList.add("hidden");
-  if (!$(".chkRoNote", box)) box.insertAdjacentHTML("afterbegin", `<div class="chkRoNote">👀 보기 전용 — 담당자(진행자) <b>${esc(it.cby)}</b> 님${(it.help || []).length ? ` · ${chkHelpL(it)} <b>${esc(it.help.join(", "))}</b> 님` : ""}만 체크 · 수정할 수 있어요${it.type === "iss" ? " · 진행사항은 누구나 적을 수 있어요" : ""}${po ? ` · 요청자는 전달 전까지 1단계(${it.type === "req" ? "허가증" : "발주서"}) 칸만 쓸 수 있어요` : ""}</div>`);
+  if (!$(".chkRoNote", box)) box.insertAdjacentHTML("afterbegin", `<div class="chkRoNote">👀 보기 전용 — 담당자(진행자) <b>${esc(it.cby)}</b> 님${(it.help || []).length ? ` · ${chkHelpL(it)} <b>${esc(it.help.join(", "))}</b> 님` : ""}만 체크 · 수정할 수 있어요${it.type === "iss" && own ? " · 진행사항은 누구나 적을 수 있어요" : ""}${po ? ` · 요청자는 전달 전까지 1단계(${it.type === "req" ? "허가증" : "발주서"}) 칸만 쓸 수 있어요` : ""}</div>`);
 }
 function chkPaint0(){
   const box = $("#chkM"); if (!box) return;
@@ -9048,7 +9050,9 @@ const reqLinkOn = () => REQ_LINK_TEAM || !!(S.user && S.user.role === "admin");
 /* 이 시각(KST)부터 새로 만든 자료요청 건은 허가증 문서 · 접수서류 첨부 칸을 없애고 링크만 — 기존 건은 그대로(첨부 유지). 링크가 보이는 사람(관리자/팀공개)에게만 적용 */
 const REQ_NO_FILE_FROM = "2026-12-10 09:00";
 const chkReqNoFile = (it) => reqLinkOn() && !!it && it.type === "req" && String(it.cat || "") >= REQ_NO_FILE_FROM;
-const chkReqPo = (it) => !!it && it.cby !== S.user.name && (it.type === "ord" ? chkPoOpen(it) : it.type === "req" && (it.reqBy || it.cby) === S.user.name && !it.handoff);   /* 요청자 — 전달 전 1단계(발주서 / 허가증) 칸 */
+/* 나와 이어진 건(담당자 · 요청자 · 도우미 · 관리자) — 아니면 보기만. 서버 mine 과 같은 기준 (2026-12-17 사용자: 체크리스트 다 보이게) */
+const chkMineC = (it) => !!it && (S.user.role === "admin" || it.cby === S.user.name || it.reqBy === S.user.name || (it.help || []).includes(S.user.name));
+const chkReqPo = (it) => chkMineC(it) && it.cby !== S.user.name && (it.type === "ord" ? chkPoOpen(it) : it.type === "req" && (it.reqBy || it.cby) === S.user.name && !it.handoff);   /* 요청자 — 전달 전 1단계(발주서 / 허가증) 칸 */
 const chkRoMsg = (it) => toast(`담당자(진행자) ${it.cby} 님만 고칠 수 있어요.`, true);
 const chkPoFilled = (it) => { const u = chkUse(it, "po"), U = CHK_USE.po, v = it.v || {}, f = it.f || {}; return (u.file && U.fh(v, f)) || (u.text && U.th(v, f)); };
 /* 로그인 때 내 자료요청 중 경과일 3일 이상 · 미완료 건 알림 (2026-10-19 사용자: 날짜 팝업과 따로 하나 더). 날짜 팝업이 떠 있으면 닫힌 뒤에 띄운다 */
